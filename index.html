@@ -10,7 +10,7 @@
 html,body{height:100%}
 body{margin:0;background:#3b2a1c;color:#2b1d10;font:18px/1.5 "Courier New",monospace}
 [hidden]{display:none!important}
-#file{min-height:100%;display:grid;place-items:center;padding:24px 16px}
+#file{position:relative;z-index:1;background:#3b2a1c;min-height:100%;display:grid;place-items:center;padding:24px 16px}
 #folder{position:relative;background:#e3bf84;max-width:620px;width:100%;padding:48px 28px 36px;border-radius:0 14px 14px 14px;box-shadow:0 18px 0 #2a1d12;text-align:center}
 #folder::before{content:"CASE 1738.92";position:absolute;left:0;top:-34px;height:35px;padding:6px 20px;background:#e3bf84;border-radius:12px 12px 0 0;font-weight:700}
 h1{font-size:clamp(38px,10vw,64px);line-height:1;margin:0 0 12px}
@@ -18,10 +18,10 @@ h1{font-size:clamp(38px,10vw,64px);line-height:1;margin:0 0 12px}
 button{font:700 20px "Courier New",monospace;background:#b3161d;color:#fff;border:0;border-radius:10px;padding:16px 26px;min-height:56px;cursor:pointer}
 button:hover{background:#8d0f15}button:focus-visible{outline:4px solid #2b1d10;outline-offset:3px}
 small{display:block;margin-top:20px;font-size:14px}
-#show{height:100%;background:#000;color:#fff;display:flex;flex-direction:column;text-align:center}
+#show{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;text-align:center}
 #screen{flex:1;min-height:0;position:relative}
 #screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#show p{margin:0;padding:12px 16px;font-weight:700}
+#sound{position:absolute;z-index:2;top:16px;left:50%;transform:translateX(-50%)}#show p{margin:0;padding:12px 16px;font-weight:700}
 #backup{position:absolute;inset:0;background:#2438c9}
 #backup svg{width:100%;height:100%}
 #body{animation:sway 1s ease-in-out infinite;transform-origin:200px 350px}
@@ -32,11 +32,11 @@ small{display:block;margin-top:20px;font-size:14px}
 <h1>Exhibit A</h1>
 <div>The Decorative Spoons of Mr. Mustache</div>
 <div id="stamp">CLASSIFIED</div><br>
-<button id="open">Open the evidence</button>
+<button id="open">Reveal classified information</button>
 <small>Property of the International Water Bottle Association.<br>Sound is required for legal reasons.</small>
 </div></main>
-<main id="show" hidden>
-<div id="screen"><div id="player"></div>
+<main id="show" inert>
+<div id="screen"><div id="player"></div><button id="sound" hidden>Tap for sound</button>
 <div id="backup" hidden><svg viewBox="0 -40 400 440" role="img" aria-label="A man with a mustache, dancing. You got rickrolled.">
 <text x="200" y="0" text-anchor="middle" fill="#fff" font-size="24" font-weight="700">You got rickrolled</text>
 <ellipse cx="200" cy="378" rx="150" ry="16" fill="#18269a"/><g id="body">
@@ -49,17 +49,24 @@ small{display:block;margin-top:20px;font-size:14px}
 </main>
 <script>
 const $=i=>document.getElementById(i);
-let ready=false,failed=false,opened=false;
-function backup(){$('player')?.remove();$('backup').hidden=false}
-window.onYouTubeIframeAPIReady=()=>{ready=true};
-const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{failed=true;if(opened)backup()};document.head.append(s);
-$('open').onclick=()=>{
-  $('file').hidden=true;$('show').hidden=false;
-  opened=true;if(failed)return backup();
-  let ok=false;
-  const go=()=>new YT.Player('player',{videoId:'dQw4w9WgXcQ',playerVars:{autoplay:1,playsinline:1,rel:0},
-    events:{onReady:e=>{ok=true;e.target.playVideo()},onError:backup}});
-  if(ready)go();else window.onYouTubeIframeAPIReady=go;
-  setTimeout(()=>{if(!ok)backup()},8000);
+let player,ready=false,failed=false,opened=false;
+function backup(){failed=true;if(!opened)return;$('player')?.remove();$('sound').hidden=true;$('backup').hidden=false}
+function play(){player.unMute();player.setVolume(100);player.playVideo()}
+// Load the video behind the case file so it is ready before the click.
+window.onYouTubeIframeAPIReady=()=>{
+  player=new YT.Player('player',{videoId:'dQw4w9WgXcQ',playerVars:{playsinline:1,rel:0},events:{
+    onReady:()=>{ready=true;if(opened&&!failed)play()},
+    onError:backup,
+    // Some phones refuse sound without a tap on the video: play muted instead of stopping.
+    onAutoplayBlocked:()=>{if(!opened)return;player.mute();player.playVideo();$('sound').hidden=false}
+  }});
 };
+$('sound').onclick=()=>{$('sound').hidden=true;play()};
+$('open').onclick=()=>{
+  opened=true;$('file').hidden=true;$('show').inert=false;
+  if(failed)return backup();
+  if(ready)play();
+  setTimeout(()=>{if(!ready)backup()},8000);
+};
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=backup;document.head.append(s);
 </script></body></html>
